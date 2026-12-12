@@ -769,14 +769,20 @@ aggregate_keys_for_version() {
 }
 
 aggregate_tip_retained_elsewhere() {
-  local TIP_SHA="${1}" V
+  # A tracked exact branch retains the tip when it descends from it. Under stable-only tracking no prerelease branch is ever named, so a prerelease aggregate retains its own tip: nothing else could carry it, and retaining it forever would strand the aggregate.
+  local TIP_SHA="${1}" V OWNER_V OWNER_BRANCH
   for V in "${TRACKED[@]}"; do
     if git rev-parse --verify --quiet "origin/v${V}^{commit}" >/dev/null &&
       git merge-base --is-ancestor "${TIP_SHA}" "origin/v${V}^{commit}"; then
       return 0
     fi
   done
-  return 1
+  [[ ${TRACK_STABLE_ONLY} == "true" ]] || return 1
+  OWNER_V=$(git show "${TIP_SHA}:pin.nix" 2>/dev/null | sed -nE 's/^[[:space:]]*version = "([^"]+)";$/\1/p' | head -1 || true)
+  [[ -n ${OWNER_V} ]] || return 1
+  OWNER_BRANCH="origin/v${OWNER_V}"
+  git rev-parse --verify --quiet "${OWNER_BRANCH}^{commit}" >/dev/null || return 1
+  is_prerelease "${OWNER_V}" && git merge-base --is-ancestor "${TIP_SHA}" "${OWNER_BRANCH}"
 }
 
 publish_aggregates() {

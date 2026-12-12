@@ -566,6 +566,25 @@ assert_same_ref main v1.2.3
 assert_missing_ref v1.3.0-rc1
 assert_missing_ref v1.3
 
+# A stable-only run advances an aggregate stranded on a prerelease tip. No prerelease branch is tracked, so the tip's own prerelease branch is what retains it, and advancing to the highest stable candidate replaces it.
+initialize_repository
+VERSIONS=$'1.2.2\n1.2.3\n1.3.0-rc1'
+seed_exact_branch 1.2.2
+git -C "${CHECKOUT}" switch -q -C v1.3.0-rc1 main
+write_pin "${CHECKOUT}/pin.nix" "1.3.0-rc1" "original-hash"
+git -C "${CHECKOUT}" add pin.nix
+git -C "${CHECKOUT}" -c user.name=test -c user.email=test@example.com commit -qm '1.3.0-rc1'
+git -C "${CHECKOUT}" push -q origin v1.3.0-rc1
+git -C "${CHECKOUT}" switch -q main
+point_aggregate v1.3 1.3.0-rc1
+PLAN=$(TRACK_STABLE_ONLY=true run_command "${VERSIONS}" list)
+BASE_SHA=$(jq -r '.baseSha' <<<"${PLAN}")
+VERSIONS_JSON=$(jq -c '.versions' <<<"${PLAN}")
+TRACK_STABLE_ONLY=true run_command "${VERSIONS}" refresh --base-sha "${BASE_SHA}" --version 1.2.3 --upstream-version 1.2.3
+TRACK_STABLE_ONLY=true run_command "${VERSIONS}" publish --base-sha "${BASE_SHA}" --versions-json "${VERSIONS_JSON}"
+assert_same_ref v1.3 v1.2.3
+assert_same_ref main v1.2.3
+
 # A temporary server-side push failure makes the publisher retry without rebuilding the branch.
 initialize_repository
 install_push_wrapper

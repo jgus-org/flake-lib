@@ -51,7 +51,6 @@
               BUILD_PACKAGES_FAST = "1";
               BUILD_PACKAGES_FAST_BUILD = pkgs.lib.getExe pkgs.nix-fast-build;
               BUILD_PACKAGES_FAST_PLAN = pkgs.copyPathToStore ./scripts/build-packages-fast-plan.nix;
-              BUILD_PACKAGES_FAST_SELECT = pkgs.copyPathToStore ./scripts/build-packages-fast-select.nix;
               BUILD_PACKAGES_SCRIPT = pkgs.copyPathToStore ./scripts/build-packages.sh;
               BUILD_PACKAGES_SELECT = pkgs.copyPathToStore ./scripts/build-packages-select.nix;
             };

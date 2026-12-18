@@ -1,4 +1,4 @@
-select: packages:
+select: system: packages:
 let
   names = (select packages).build;
   infos = builtins.listToAttrs (
@@ -8,16 +8,21 @@ let
         let
           value = packages.${name};
           type = builtins.tryEval (value.type or null);
-          system = builtins.tryEval (value.system or null);
+          packageSystem = builtins.tryEval (value.system or null);
         in
         {
           derivation = type.success && type.value == "derivation";
-          system = if system.success && builtins.isString system.value then system.value else null;
+          system =
+            if packageSystem.success && builtins.isString packageSystem.value then
+              packageSystem.value
+            else
+              null;
         };
     }) names
   );
+  isFast = name: infos.${name}.derivation && infos.${name}.system == system;
 in
 {
-  fast = builtins.all (name: infos.${name}.derivation) names;
-  systems = builtins.mapAttrs (_: info: info.system) infos;
+  fast = builtins.filter isFast names;
+  leftover = builtins.filter (name: !isFast name) names;
 }

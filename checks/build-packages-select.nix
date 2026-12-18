@@ -1,11 +1,9 @@
 {
   fastPlanAdapter,
-  fastSelectAdapter,
   select,
 }:
 let
-  fastPlan = fastPlanAdapter select;
-  fastSelect = fastSelectAdapter select;
+  fastPlan = fastPlanAdapter select "x86_64-linux";
   published = name: {
     drvPath = "/nix/store/${name}.drv";
     system = "x86_64-linux";
@@ -55,17 +53,10 @@ in
     };
     expr = select { only = published "only"; };
   };
-  testFastPlanAcceptsNativeDerivations = {
-    expected = {
-      fast = true;
-      systems.a = "x86_64-linux";
-    };
-    expr = fastPlan { a = published "a"; };
-  };
   testFastPlanDoesNotForceOtherPassthru = {
     expected = {
-      fast = true;
-      systems.a = "x86_64-linux";
+      fast = [ "a" ];
+      leftover = [ ];
     };
     expr = fastPlan {
       a = (published "a") // {
@@ -75,8 +66,8 @@ in
   };
   testFastPlanIgnoresExcusedPackages = {
     expected = {
-      fast = true;
-      systems.a = "x86_64-linux";
+      fast = [ "a" ];
+      leftover = [ ];
     };
     expr = fastPlan {
       a = published "a";
@@ -86,60 +77,38 @@ in
       };
     };
   };
-  testFastPlanRejectsNestedPackages = {
+  testFastPlanPreservesAttributeNames = {
     expected = {
-      fast = false;
-      systems.nested = null;
+      fast = [
+        "8bitdo-2c-re"
+        "a.b"
+      ];
+      leftover = [ ];
     };
     expr = fastPlan {
+      "8bitdo-2c-re" = published "8bitdo-2c-re";
+      "a.b" = published "a.b";
+    };
+  };
+  testFastPlanSplitsNativeDerivationsFromLeftovers = {
+    expected = {
+      fast = [ "a" ];
+      leftover = [
+        "nested"
+        "other"
+        "path"
+        "scalar"
+      ];
+    };
+    expr = fastPlan {
+      a = published "a";
       nested.child = published "child";
-    };
-  };
-  testFastPlanRejectsPaths = {
-    expected = {
-      fast = false;
-      systems.path = null;
-    };
-    expr = fastPlan { path = ../scripts/build-packages-select.nix; };
-  };
-  testFastPlanRejectsScalars = {
-    expected = {
-      fast = false;
-      systems.scalar = null;
-    };
-    expr = fastPlan { scalar = "not a derivation"; };
-  };
-  testFastPlanReportsCrossSystemDerivations = {
-    expected = {
-      fast = true;
-      systems.other = "aarch64-linux";
-    };
-    expr = fastPlan {
       other = (published "other") // {
         system = "aarch64-linux";
       };
+      path = ../scripts/build-packages-select.nix;
+      scalar = "not a derivation";
     };
-  };
-  testFastSelectPreservesAttributeNames = {
-    expected = [
-      "8bitdo-2c-re"
-      "a.b"
-    ];
-    expr = builtins.attrNames (fastSelect {
-      "8bitdo-2c-re" = published "8bitdo-2c-re";
-      "a.b" = published "a.b";
-    });
-  };
-  testFastSelectUsesExistingBuildList = {
-    expected = [
-      "a"
-      "z"
-    ];
-    expr = builtins.attrNames (fastSelect {
-      a = published "a";
-      model = excused "model";
-      z = published "z";
-    });
   };
   testOtherPassthruIsNotTheMarker = {
     expected = {
@@ -166,7 +135,6 @@ in
       };
     };
   };
-  # The gate consumes this as JSON, so its keys and shapes are the contract between this expression and the shell that reads it.
   testSelectionSerializesToTheNamesTheGateReads = {
     expected = {
       build = [ "a" ];

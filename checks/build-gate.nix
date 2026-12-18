@@ -22,7 +22,6 @@
       failures = pkgs.lib.runTests (
         import ./build-packages-select.nix {
           fastPlanAdapter = import ../scripts/build-packages-fast-plan.nix;
-          fastSelectAdapter = import ../scripts/build-packages-fast-select.nix;
           select = import ../scripts/build-packages-select.nix;
         }
       );
@@ -37,7 +36,6 @@
         BUILD_PACKAGES = ../scripts/build-packages.sh;
         BUILD_PACKAGES_FAST_BUILD = "nix-fast-build";
         BUILD_PACKAGES_FAST_PLAN = ../scripts/build-packages-fast-plan.nix;
-        BUILD_PACKAGES_FAST_SELECT = ../scripts/build-packages-fast-select.nix;
         BUILD_PACKAGES_SELECT = ../scripts/build-packages-select.nix;
         nativeBuildInputs = [
           pkgs.bash

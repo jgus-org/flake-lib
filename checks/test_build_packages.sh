@@ -31,13 +31,37 @@ if [[ ${1} == config && ${2} == show ]]; then
 fi
 if [[ ${1} == eval ]]; then
   [[ -z ${STUB_NIX_EVAL_STDERR:-} ]] || printf '%s\n' "${STUB_NIX_EVAL_STDERR}" >&2
+  if [[ -n ${STUB_NIX_FAST_PLAN:-} ]]; then
+    COUNT_FILE="${STUB_NIX_LOG}.eval-count"
+    COUNT=0
+    if [[ -f ${COUNT_FILE} ]]; then COUNT=$(cat "${COUNT_FILE}"); fi
+    COUNT=$((COUNT + 1))
+    printf '%s\n' "${COUNT}" >"${COUNT_FILE}"
+    if ((COUNT > 1)); then
+      printf '%s\n' "${STUB_NIX_FAST_PLAN}"
+      exit "${STUB_NIX_FAST_PLAN_STATUS:-0}"
+    fi
+  fi
   [[ -z ${STUB_NIX_SELECTION:-} ]] || printf '%s\n' "${STUB_NIX_SELECTION}"
   exit "${STUB_NIX_EVAL_STATUS:-0}"
+fi
+if [[ ${1} == flake && ${2} == lock ]]; then
+  [[ -z ${STUB_NIX_LOCK_STDERR:-} ]] || printf '%s\n' "${STUB_NIX_LOCK_STDERR}" >&2
+  exit "${STUB_NIX_LOCK_STATUS:-0}"
 fi
 exit "${STUB_NIX_BUILD_STATUS:-0}"
 STUB
 } >"${STUB_NIX}/bin/nix"
-chmod +x "${STUB_NIX}/bin/nix"
+{
+  printf '#!%s\n' "$(command -v bash)"
+  cat <<'FAST_STUB'
+set -euo pipefail
+printf '%s\n' "${*}" >>"${STUB_FAST_LOG:?}"
+printf '%s\n' "${@}" >"${STUB_FAST_ARGV:?}"
+exit "${STUB_FAST_STATUS:-0}"
+FAST_STUB
+} >"${STUB_NIX}/bin/nix-fast-build"
+chmod +x "${STUB_NIX}/bin/nix" "${STUB_NIX}/bin/nix-fast-build"
 
 CASE=''
 OUT=''
@@ -50,14 +74,24 @@ run_tool() {
     cd "${CASE}"
     PATH="${STUB_NIX}/bin:${PATH}" \
       BUILD_PACKAGES_SELECT="${BUILD_PACKAGES_SELECT:?}" \
+      BUILD_PACKAGES_FAST="${BUILD_PACKAGES_FAST:-}" \
+      BUILD_PACKAGES_FAST_BUILD="${BUILD_PACKAGES_FAST_BUILD:-nix-fast-build}" \
+      BUILD_PACKAGES_FAST_PLAN="${BUILD_PACKAGES_FAST_PLAN:?}" \
       STUB_NIX_LOG="${CASE}/nix-log" \
       STUB_NIX_ARGV="${CASE}/nix-argv" \
       STUB_NIX_SYSTEM="${STUB_NIX_SYSTEM:-x86_64-linux}" \
       STUB_NIX_SELECTION="${STUB_NIX_SELECTION:-}" \
+      STUB_NIX_FAST_PLAN="${STUB_NIX_FAST_PLAN:-}" \
+      STUB_NIX_FAST_PLAN_STATUS="${STUB_NIX_FAST_PLAN_STATUS:-0}" \
       STUB_NIX_EVAL_STATUS="${STUB_NIX_EVAL_STATUS:-0}" \
       STUB_NIX_EVAL_STDERR="${STUB_NIX_EVAL_STDERR:-}" \
+      STUB_NIX_LOCK_STATUS="${STUB_NIX_LOCK_STATUS:-0}" \
+      STUB_NIX_LOCK_STDERR="${STUB_NIX_LOCK_STDERR:-}" \
       STUB_NIX_BUILD_STATUS="${STUB_NIX_BUILD_STATUS:-0}" \
       STUB_NIX_NO_SYSTEM="${STUB_NIX_NO_SYSTEM:-}" \
+      STUB_FAST_LOG="${CASE}/fast-log" \
+      STUB_FAST_ARGV="${CASE}/fast-argv" \
+      STUB_FAST_STATUS="${STUB_FAST_STATUS:-0}" \
       bash "${BUILD_PACKAGES}" "${@}" >"${OUT}" 2>"${ERR}"
   )
 }
@@ -184,4 +218,63 @@ STUB_NIX_SELECTION='{"build": ["a"], "skip": []}' run_tool --only nope && {
 grep -Fxq 'error: . publishes no package named nope for x86_64-linux' "${ERR}"
 [[ -z $(build_lines) ]]
 
+STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
+  BUILD_PACKAGES_FAST=1 run_tool
+grep -Fq -- '--flake .#packages.x86_64-linux' "${CASE}/fast-log"
+grep -Fq -- '--reference-lock-file' "${CASE}/fast-log"
+grep -Fq -- '--systems x86_64-linux' "${CASE}/fast-log"
+[[ -z $(build_lines) ]]
+
+STUB_NIX_SELECTION='{"build":["a","path"],"skip":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":["path"]}' \
+  BUILD_PACKAGES_FAST=1 run_tool
+grep -Fq -- '--flake .#packages.x86_64-linux' "${CASE}/fast-log"
+grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."path"' "${CASE}/nix-log"
+
+STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":[],"remainder":["a"]}' \
+  BUILD_PACKAGES_FAST=1 run_tool
+grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."a"' "${CASE}/nix-log"
+[[ ! -e ${CASE}/fast-log ]]
+
+STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
+  STUB_NIX_LOCK_STATUS=1 BUILD_PACKAGES_FAST=1 run_tool
+grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."a"' "${CASE}/nix-log"
+[[ ! -e ${CASE}/fast-log ]]
+
+STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
+  STUB_NIX_FAST_PLAN_STATUS=1 BUILD_PACKAGES_FAST=1 run_tool
+grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."a"' "${CASE}/nix-log"
+[[ ! -e ${CASE}/fast-log ]]
+
+STUB_NIX_SELECTION='{"build":["a","path"],"skip":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":["path"]}' \
+  STUB_FAST_STATUS=17 BUILD_PACKAGES_FAST=1 run_tool && {
+  printf 'a failed fast build must fail the gate without building remainders\n' >&2
+  exit 1
+}
+grep -Fq -- '--flake .#packages.x86_64-linux' "${CASE}/fast-log"
+[[ -z $(build_lines) ]]
+
+STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
+  BUILD_PACKAGES_FAST=1 run_tool --only a
+grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."a"' "${CASE}/nix-log"
+[[ ! -e ${CASE}/fast-log ]]
+
+STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
+  BUILD_PACKAGES_FAST=1 run_tool --system aarch64-linux
+grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.aarch64-linux."a"' "${CASE}/nix-log"
+[[ ! -e ${CASE}/fast-log ]]
+
+STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
+  BUILD_PACKAGES_FAST=1 run_tool --dry-run
+grep -Fxq '.#packages.x86_64-linux."a"' "${OUT}"
+[[ ! -e ${CASE}/fast-log ]]
+[[ -z $(build_lines) ]]
 echo 'build-packages tests passed'

@@ -1,29 +1,13 @@
 select: system: packages:
 let
   names = (select packages).build;
-  infos = builtins.listToAttrs (
-    map (name: {
-      inherit name;
-      value =
-        let
-          value = packages.${name};
-          type = builtins.tryEval (value.type or null);
-          packageSystem = builtins.tryEval (value.system or null);
-        in
-        {
-          derivation = type.success && type.value == "derivation";
-          system =
-            if packageSystem.success && builtins.isString packageSystem.value then
-              packageSystem.value
-            else
-              null;
-        };
-    }) names
-  );
-  isFast = name: infos.${name}.derivation && infos.${name}.system == system;
-  partitioned = builtins.partition isFast names;
+  isDerivation =
+    name: builtins.typeOf packages.${name} == "set" && (packages.${name}.type or null) == "derivation";
+  isNative =
+    name: builtins.typeOf packages.${name} == "set" && (packages.${name}.system or null) == system;
+  partitioned = builtins.partition (name: isDerivation name && isNative name) names;
 in
 {
   fast = partitioned.right;
-  leftover = partitioned.wrong;
+  remainder = partitioned.wrong;
 }

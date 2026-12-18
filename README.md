@@ -468,7 +468,7 @@ a tree rather than the first one nix reached. The publication path runs the same
 tree an updater pushes is the tree a pull request would have gated. The build half reads the
 calling tree rather than anything baked into the workflow, so a package a producer adds later is
 gated by the next pull request without a workflow change.
-For a native-system family build, the gate uses `nix-fast-build` with two evaluation workers and two build jobs. It builds every selected derivation for the runner's system, then builds leftovers with `nix build`. A fast-build failure stops the gate without building leftovers. Single-package, cross-system, and dry-run builds retain `nix build`. The gate writes a temporary lockfile and leaves the source lock unchanged.
+For a native-system family build, the gate uses `nix-fast-build` with two evaluation workers and two build jobs. It builds every selected derivation for the runner's system, then builds remainders with `nix build`. A fast-build failure stops the gate without building remainders. Single-package, cross-system, and dry-run builds retain `nix build`. The gate writes a temporary lockfile and leaves the source lock unchanged.
 
 A third step runs the command the tree publishes for itself, the app named `test-ci`:
 

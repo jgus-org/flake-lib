@@ -219,7 +219,7 @@ grep -Fxq 'error: . publishes no package named nope for x86_64-linux' "${ERR}"
 [[ -z $(build_lines) ]]
 
 STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
-  STUB_NIX_FAST_PLAN='{"fast":["a"],"leftover":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
   BUILD_PACKAGES_FAST=1 run_tool
 grep -Fq -- '--flake .#packages.x86_64-linux' "${CASE}/fast-log"
 grep -Fq -- '--reference-lock-file' "${CASE}/fast-log"
@@ -227,52 +227,52 @@ grep -Fq -- '--systems x86_64-linux' "${CASE}/fast-log"
 [[ -z $(build_lines) ]]
 
 STUB_NIX_SELECTION='{"build":["a","path"],"skip":[]}' \
-  STUB_NIX_FAST_PLAN='{"fast":["a"],"leftover":["path"]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":["path"]}' \
   BUILD_PACKAGES_FAST=1 run_tool
 grep -Fq -- '--flake .#packages.x86_64-linux' "${CASE}/fast-log"
 grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."path"' "${CASE}/nix-log"
 
 STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
-  STUB_NIX_FAST_PLAN='{"fast":[],"leftover":["a"]}' \
+  STUB_NIX_FAST_PLAN='{"fast":[],"remainder":["a"]}' \
   BUILD_PACKAGES_FAST=1 run_tool
 grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."a"' "${CASE}/nix-log"
 [[ ! -e ${CASE}/fast-log ]]
 
 STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
-  STUB_NIX_FAST_PLAN='{"fast":["a"],"leftover":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
   STUB_NIX_LOCK_STATUS=1 BUILD_PACKAGES_FAST=1 run_tool
 grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."a"' "${CASE}/nix-log"
 [[ ! -e ${CASE}/fast-log ]]
 
 STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
-  STUB_NIX_FAST_PLAN='{"fast":["a"],"leftover":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
   STUB_NIX_FAST_PLAN_STATUS=1 BUILD_PACKAGES_FAST=1 run_tool
 grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."a"' "${CASE}/nix-log"
 [[ ! -e ${CASE}/fast-log ]]
 
 STUB_NIX_SELECTION='{"build":["a","path"],"skip":[]}' \
-  STUB_NIX_FAST_PLAN='{"fast":["a"],"leftover":["path"]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":["path"]}' \
   STUB_FAST_STATUS=17 BUILD_PACKAGES_FAST=1 run_tool && {
-  printf 'a failed fast build must fail the gate without building leftovers\n' >&2
+  printf 'a failed fast build must fail the gate without building remainders\n' >&2
   exit 1
 }
 grep -Fq -- '--flake .#packages.x86_64-linux' "${CASE}/fast-log"
 [[ -z $(build_lines) ]]
 
 STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
-  STUB_NIX_FAST_PLAN='{"fast":["a"],"leftover":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
   BUILD_PACKAGES_FAST=1 run_tool --only a
 grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.x86_64-linux."a"' "${CASE}/nix-log"
 [[ ! -e ${CASE}/fast-log ]]
 
 STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
-  STUB_NIX_FAST_PLAN='{"fast":["a"],"leftover":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
   BUILD_PACKAGES_FAST=1 run_tool --system aarch64-linux
 grep -Fxq 'build --no-link -L --no-write-lock-file .#packages.aarch64-linux."a"' "${CASE}/nix-log"
 [[ ! -e ${CASE}/fast-log ]]
 
 STUB_NIX_SELECTION='{"build":["a"],"skip":[]}' \
-  STUB_NIX_FAST_PLAN='{"fast":["a"],"leftover":[]}' \
+  STUB_NIX_FAST_PLAN='{"fast":["a"],"remainder":[]}' \
   BUILD_PACKAGES_FAST=1 run_tool --dry-run
 grep -Fxq '.#packages.x86_64-linux."a"' "${OUT}"
 [[ ! -e ${CASE}/fast-log ]]

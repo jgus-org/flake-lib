@@ -143,7 +143,7 @@ if [[ ${DRY_RUN} == true ]]; then
 fi
 
 FAST_NAMES=()
-LEFTOVER_NAMES=("${BUILD_NAMES[@]}")
+REMAINDER_NAMES=("${BUILD_NAMES[@]}")
 FAST_PLAN_EXPRESSION=''
 FAST_SELECT_EXPRESSION=''
 if [[ -n ${FAST} && -z ${ONLY} ]]; then
@@ -154,16 +154,16 @@ if [[ -n ${FAST} && -z ${ONLY} ]]; then
     FAST_PLAN_EXPRESSION=$(compose_selection "${BUILD_PACKAGES_FAST_PLAN:?required env var}" "\"${SYSTEM}\"")
     FAST_SELECT_EXPRESSION=$(fast_select_expression "${FAST_PLAN_EXPRESSION}")
     FAST_PLAN=$(nix eval --no-write-lock-file --json --apply "${FAST_PLAN_EXPRESSION}" "${FLAKE}#packages.${SYSTEM}" 2>/dev/null) || FAST_PLAN='{}'
-    if jq -e 'has("fast") and has("leftover")' >/dev/null 2>&1 <<<"${FAST_PLAN}"; then
+    if jq -e 'has("fast") and has("remainder")' >/dev/null 2>&1 <<<"${FAST_PLAN}"; then
       mapfile -t FAST_NAMES < <(jq -r '.fast[]' <<<"${FAST_PLAN}")
-      mapfile -t LEFTOVER_NAMES < <(jq -r '.leftover[]' <<<"${FAST_PLAN}")
+      mapfile -t REMAINDER_NAMES < <(jq -r '.remainder[]' <<<"${FAST_PLAN}")
     fi
   fi
 fi
 
-LEFTOVER_TARGETS=()
-for NAME in "${LEFTOVER_NAMES[@]}"; do
-  LEFTOVER_TARGETS+=("${FLAKE}#packages.${SYSTEM}.\"${NAME}\"")
+REMAINDER_TARGETS=()
+for NAME in "${REMAINDER_NAMES[@]}"; do
+  REMAINDER_TARGETS+=("${FLAKE}#packages.${SYSTEM}.\"${NAME}\"")
 done
 
 printf 'building %d package(s) for %s.\n' "${#TARGETS[@]}" "${SYSTEM}"
@@ -181,10 +181,10 @@ if ((${#FAST_NAMES[@]} > 0)); then
       --max-jobs 2
   else
     cat "${STDERR}" >&2
-    LEFTOVER_TARGETS=("${TARGETS[@]}")
+    REMAINDER_TARGETS=("${TARGETS[@]}")
   fi
 fi
 
-if ((${#LEFTOVER_TARGETS[@]} > 0)); then
-  nix build --no-link -L --no-write-lock-file "${LEFTOVER_TARGETS[@]}"
+if ((${#REMAINDER_TARGETS[@]} > 0)); then
+  nix build --no-link -L --no-write-lock-file "${REMAINDER_TARGETS[@]}"
 fi

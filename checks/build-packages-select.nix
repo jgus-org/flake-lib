@@ -56,7 +56,7 @@ in
   testFastPlanDoesNotForceOtherPassthru = {
     expected = {
       fast = [ "a" ];
-      leftover = [ ];
+      remainder = [ ];
     };
     expr = fastPlan {
       a = (published "a") // {
@@ -67,7 +67,7 @@ in
   testFastPlanIgnoresExcusedPackages = {
     expected = {
       fast = [ "a" ];
-      leftover = [ ];
+      remainder = [ ];
     };
     expr = fastPlan {
       a = published "a";
@@ -83,7 +83,7 @@ in
         "8bitdo-2c-re"
         "a.b"
       ];
-      leftover = [ ];
+      remainder = [ ];
     };
     expr = fastPlan {
       "8bitdo-2c-re" = published "8bitdo-2c-re";
@@ -93,7 +93,7 @@ in
   testFastPlanSplitsNativeDerivationsFromLeftovers = {
     expected = {
       fast = [ "a" ];
-      leftover = [
+      remainder = [
         "nested"
         "other"
         "path"

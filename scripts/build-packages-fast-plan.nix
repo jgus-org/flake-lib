@@ -1,23 +1,19 @@
-packages:
+select: packages:
 let
-  excused = name: packages.${name}.passthru.ciBuildSkip or false;
-  selected = builtins.removeAttrs packages (builtins.filter excused (builtins.attrNames packages));
-  names = builtins.attrNames selected;
-  packageInfo =
-    name:
-    let
-      value = selected.${name};
-      type = builtins.tryEval (value.type or null);
-      system = builtins.tryEval (value.system or null);
-    in
-    {
-      derivation = type.success && type.value == "derivation";
-      system = if system.success && builtins.isString system.value then system.value else null;
-    };
+  names = (select packages).build;
   infos = builtins.listToAttrs (
     map (name: {
       inherit name;
-      value = packageInfo name;
+      value =
+        let
+          value = packages.${name};
+          type = builtins.tryEval (value.type or null);
+          system = builtins.tryEval (value.system or null);
+        in
+        {
+          derivation = type.success && type.value == "derivation";
+          system = if system.success && builtins.isString system.value then system.value else null;
+        };
     }) names
   );
 in

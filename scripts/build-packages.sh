@@ -64,6 +64,11 @@ done
 SELECT=${BUILD_PACKAGES_SELECT:?required env var}
 FAST=${BUILD_PACKAGES_FAST:-}
 
+compose_selection() {
+  local ADAPTER=${1}
+  printf '(%s)(%s)' "$(cat "${ADAPTER}")" "$(cat "${SELECT}")"
+}
+
 HOST_SYSTEM=''
 if [[ -z ${SYSTEM} ]]; then
   SYSTEM=$(nix config show system) || die "this nix does not report the system it builds for"
@@ -134,7 +139,7 @@ if [[ -n ${FAST} && -z ${ONLY} && ${DRY_RUN} == false ]]; then
     HOST_SYSTEM=$(nix config show system) || die "this nix does not report the system it builds for"
   fi
   if [[ ${SYSTEM} == "${HOST_SYSTEM}" ]]; then
-    FAST_PLAN=$(nix eval --no-write-lock-file --json --apply "$(cat "${BUILD_PACKAGES_FAST_PLAN:?required env var}")" "${FLAKE}#packages.${SYSTEM}" 2>/dev/null) || FAST_PLAN='{}'
+    FAST_PLAN=$(nix eval --no-write-lock-file --json --apply "$(compose_selection "${BUILD_PACKAGES_FAST_PLAN:?required env var}")" "${FLAKE}#packages.${SYSTEM}" 2>/dev/null) || FAST_PLAN='{}'
     if jq -e --arg system "${SYSTEM}" '
       .fast == true and (.systems | to_entries | map(.value == $system) | all)
     ' >/dev/null 2>&1 <<<"${FAST_PLAN}"; then
@@ -151,7 +156,7 @@ if [[ ${USE_FAST} == true ]]; then
     "${BUILD_PACKAGES_FAST_BUILD:?required env var}" \
       --flake "${FLAKE}#packages.${SYSTEM}" \
       --reference-lock-file "${LOCK}" \
-      --select "$(cat "${BUILD_PACKAGES_FAST_SELECT:?required env var}")" \
+      --select "$(compose_selection "${BUILD_PACKAGES_FAST_SELECT:?required env var}")" \
       --systems "${SYSTEM}" \
       --eval-workers 2 \
       --eval-max-memory-size 2048 \

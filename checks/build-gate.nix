@@ -21,7 +21,8 @@
     let
       failures = pkgs.lib.runTests (
         import ./build-packages-select.nix {
-          fastPlan = import ../scripts/build-packages-fast-plan.nix;
+          fastPlanAdapter = import ../scripts/build-packages-fast-plan.nix;
+          fastSelectAdapter = import ../scripts/build-packages-fast-select.nix;
           select = import ../scripts/build-packages-select.nix;
         }
       );

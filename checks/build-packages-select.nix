@@ -1,5 +1,11 @@
-{ fastPlan, select }:
+{
+  fastPlanAdapter,
+  fastSelectAdapter,
+  select,
+}:
 let
+  fastPlan = fastPlanAdapter select;
+  fastSelect = fastSelectAdapter select;
   published = name: {
     drvPath = "/nix/store/${name}.drv";
     system = "x86_64-linux";
@@ -113,6 +119,27 @@ in
         system = "aarch64-linux";
       };
     };
+  };
+  testFastSelectPreservesAttributeNames = {
+    expected = [
+      "8bitdo-2c-re"
+      "a.b"
+    ];
+    expr = builtins.attrNames (fastSelect {
+      "8bitdo-2c-re" = published "8bitdo-2c-re";
+      "a.b" = published "a.b";
+    });
+  };
+  testFastSelectUsesExistingBuildList = {
+    expected = [
+      "a"
+      "z"
+    ];
+    expr = builtins.attrNames (fastSelect {
+      a = published "a";
+      model = excused "model";
+      z = published "z";
+    });
   };
   testOtherPassthruIsNotTheMarker = {
     expected = {

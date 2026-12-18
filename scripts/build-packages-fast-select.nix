@@ -1,5 +1,7 @@
-packages:
-let
-  excused = name: packages.${name}.passthru.ciBuildSkip or false;
-in
-builtins.removeAttrs packages (builtins.filter excused (builtins.attrNames packages))
+select: packages:
+builtins.listToAttrs (
+  map (name: {
+    inherit name;
+    value = packages.${name};
+  }) (select packages).build
+)

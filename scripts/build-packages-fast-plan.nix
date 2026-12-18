@@ -21,8 +21,9 @@ let
     }) names
   );
   isFast = name: infos.${name}.derivation && infos.${name}.system == system;
+  partitioned = builtins.partition isFast names;
 in
 {
-  fast = builtins.filter isFast names;
-  leftover = builtins.filter (name: !isFast name) names;
+  fast = partitioned.right;
+  leftover = partitioned.wrong;
 }

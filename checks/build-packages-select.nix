@@ -1,8 +1,9 @@
-{ select }:
+{ fastPlan, select }:
 let
   published = name: {
     drvPath = "/nix/store/${name}.drv";
     system = "x86_64-linux";
+    type = "derivation";
   };
   excused = name: (published name) // { passthru.ciBuildSkip = true; };
 in
@@ -47,6 +48,71 @@ in
       skip = [ ];
     };
     expr = select { only = published "only"; };
+  };
+  testFastPlanAcceptsNativeDerivations = {
+    expected = {
+      fast = true;
+      systems.a = "x86_64-linux";
+    };
+    expr = fastPlan { a = published "a"; };
+  };
+  testFastPlanDoesNotForceOtherPassthru = {
+    expected = {
+      fast = true;
+      systems.a = "x86_64-linux";
+    };
+    expr = fastPlan {
+      a = (published "a") // {
+        passthru.tests = throw "not part of the fast plan";
+      };
+    };
+  };
+  testFastPlanIgnoresExcusedPackages = {
+    expected = {
+      fast = true;
+      systems.a = "x86_64-linux";
+    };
+    expr = fastPlan {
+      a = published "a";
+      model = (published "model") // {
+        passthru.ciBuildSkip = true;
+        system = "aarch64-linux";
+      };
+    };
+  };
+  testFastPlanRejectsNestedPackages = {
+    expected = {
+      fast = false;
+      systems.nested = null;
+    };
+    expr = fastPlan {
+      nested.child = published "child";
+    };
+  };
+  testFastPlanRejectsPaths = {
+    expected = {
+      fast = false;
+      systems.path = null;
+    };
+    expr = fastPlan { path = ../scripts/build-packages-select.nix; };
+  };
+  testFastPlanRejectsScalars = {
+    expected = {
+      fast = false;
+      systems.scalar = null;
+    };
+    expr = fastPlan { scalar = "not a derivation"; };
+  };
+  testFastPlanReportsCrossSystemDerivations = {
+    expected = {
+      fast = true;
+      systems.other = "aarch64-linux";
+    };
+    expr = fastPlan {
+      other = (published "other") // {
+        system = "aarch64-linux";
+      };
+    };
   };
   testOtherPassthruIsNotTheMarker = {
     expected = {

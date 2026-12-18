@@ -62,14 +62,17 @@ while [[ ${#} -gt 0 ]]; do
 done
 
 SELECT=${BUILD_PACKAGES_SELECT:?required env var}
+FAST=${BUILD_PACKAGES_FAST:-}
 
+HOST_SYSTEM=''
 if [[ -z ${SYSTEM} ]]; then
   SYSTEM=$(nix config show system) || die "this nix does not report the system it builds for"
+  HOST_SYSTEM=${SYSTEM}
 fi
 
 # The selection travels as text because a pure evaluation refuses a path literal. An absent output family and a flake that fails to evaluate reach this point with the same exit status, and only the first is named alone among the candidates in nix's message.
 STDERR=$(mktemp)
-trap 'rm -f "${STDERR}"' EXIT
+trap 'rm -f "${STDERR}" "${STDERR}.lock"' EXIT
 if ! SELECTION=$(nix eval --no-write-lock-file --json --apply "$(cat "${SELECT}")" "${FLAKE}#packages.${SYSTEM}" 2>"${STDERR}"); then
   cat "${STDERR}" >&2
   if grep -Fq "or 'packages.${SYSTEM}'" "${STDERR}"; then
@@ -125,5 +128,38 @@ if [[ ${DRY_RUN} == true ]]; then
   exit 0
 fi
 
+USE_FAST=false
+if [[ -n ${FAST} && -z ${ONLY} && ${DRY_RUN} == false ]]; then
+  if [[ -z ${HOST_SYSTEM} ]]; then
+    HOST_SYSTEM=$(nix config show system) || die "this nix does not report the system it builds for"
+  fi
+  if [[ ${SYSTEM} == "${HOST_SYSTEM}" ]]; then
+    FAST_PLAN=$(nix eval --no-write-lock-file --json --apply "$(cat "${BUILD_PACKAGES_FAST_PLAN:?required env var}")" "${FLAKE}#packages.${SYSTEM}" 2>/dev/null) || FAST_PLAN='{}'
+    if jq -e --arg system "${SYSTEM}" '
+      .fast == true and (.systems | to_entries | map(.value == $system) | all)
+    ' >/dev/null 2>&1 <<<"${FAST_PLAN}"; then
+      USE_FAST=true
+    fi
+  fi
+fi
+
 printf 'building %d package(s) for %s.\n' "${#TARGETS[@]}" "${SYSTEM}"
-nix build --no-link -L --no-write-lock-file "${TARGETS[@]}"
+if [[ ${USE_FAST} == true ]]; then
+  LOCK="${STDERR}.lock"
+  if nix flake lock --output-lock-file "${LOCK}" "${FLAKE}" 2>"${STDERR}"; then
+    cat "${STDERR}" >&2
+    "${BUILD_PACKAGES_FAST_BUILD:?required env var}" \
+      --flake "${FLAKE}#packages.${SYSTEM}" \
+      --reference-lock-file "${LOCK}" \
+      --select "$(cat "${BUILD_PACKAGES_FAST_SELECT:?required env var}")" \
+      --systems "${SYSTEM}" \
+      --eval-workers 2 \
+      --eval-max-memory-size 2048 \
+      --max-jobs 2
+  else
+    cat "${STDERR}" >&2
+    nix build --no-link -L --no-write-lock-file "${TARGETS[@]}"
+  fi
+else
+  nix build --no-link -L --no-write-lock-file "${TARGETS[@]}"
+fi

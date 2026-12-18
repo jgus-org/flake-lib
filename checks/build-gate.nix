@@ -20,7 +20,10 @@
   build-packages-select-tests =
     let
       failures = pkgs.lib.runTests (
-        import ./build-packages-select.nix { select = import ../scripts/build-packages-select.nix; }
+        import ./build-packages-select.nix {
+          fastPlan = import ../scripts/build-packages-fast-plan.nix;
+          select = import ../scripts/build-packages-select.nix;
+        }
       );
     in
     pkgs.lib.throwIf (failures != [ ]) "build-packages selection tests failed" (
@@ -31,6 +34,9 @@
     pkgs.runCommand "build-packages-tests"
       {
         BUILD_PACKAGES = ../scripts/build-packages.sh;
+        BUILD_PACKAGES_FAST_BUILD = "nix-fast-build";
+        BUILD_PACKAGES_FAST_PLAN = ../scripts/build-packages-fast-plan.nix;
+        BUILD_PACKAGES_FAST_SELECT = ../scripts/build-packages-fast-select.nix;
         BUILD_PACKAGES_SELECT = ../scripts/build-packages-select.nix;
         nativeBuildInputs = [
           pkgs.bash

@@ -1,4 +1,4 @@
-# The interposer makes IPV6_V6ONLY setsockopt calls no-ops so an AF_INET6 listener serves both families.
+# Making IPV6_V6ONLY=True setsockopt calls no-ops lets an AF_INET6 [::] listener serve both families. asyncio and waitress set that flag by default, which otherwise makes [::] listeners IPv6-only.
 #
 # The closure cells keep fresh re-imports from resolving names the module stopped defining.
 let

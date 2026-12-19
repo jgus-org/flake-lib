@@ -1,4 +1,3 @@
-# Fixtures shared by more than one check module.
 { pkgs }:
 let
   # A build sandbox has no /usr/bin/env, so a script that names its tools in a `nix shell` shebang cannot be exec'd there. These shims run the same script texts production execs through an interpreter the sandbox already has, with the suite's own PATH still around.
